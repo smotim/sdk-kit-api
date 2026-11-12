@@ -67,6 +67,45 @@ class ApiExceptionFactoryTest extends AbstractApiResourceGroupTestCase
         self::assertCount(2, $exception->getErrorResponse()->errors);
     }
 
+    public function testNestedErrorsKeepTheMessageAndResponse(): void
+    {
+        $response = new ErrorResponse();
+        $response->errors = ['errors' => ['track_number' => ['Отправление не найдено']]];
+        $previous = new \RuntimeException('Previous failure');
+
+        $exception = $this->factory->createException($response, 422, $previous);
+
+        self::assertSame('Отправление не найдено', $exception->getMessage());
+        self::assertSame(422, $exception->getStatusCode());
+        self::assertSame($response, $exception->getErrorResponse());
+        self::assertSame($previous, $exception->getPrevious());
+    }
+
+    public function testEmptyNestedErrorsDoNotHideTheNextMessage(): void
+    {
+        $response = new ErrorResponse();
+        $response->errors = [[], [null, false, '  '], ['Отправление не найдено']];
+
+        self::assertSame('Отправление не найдено', $this->factory->createException($response)->getMessage());
+    }
+
+    public function testNestedErrorsWithoutMessagesUseTheDefaultMessage(): void
+    {
+        $response = new ErrorResponse();
+        $response->errors = [[[], null, false, '']];
+
+        self::assertSame('KIT API Error', $this->factory->createException($response)->getMessage());
+    }
+
+    public function testExplicitErrorMessageHasPriorityOverNestedErrors(): void
+    {
+        $response = new ErrorResponse();
+        $response->errorMsg = 'Сервис временно недоступен.';
+        $response->errors = [['Other error']];
+
+        self::assertSame($response->errorMsg, $this->factory->createException($response)->getMessage());
+    }
+
     public function testMissingParameter(): void
     {
         $response = new ErrorResponse();

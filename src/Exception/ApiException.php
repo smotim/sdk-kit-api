@@ -82,10 +82,25 @@ class ApiException extends \Exception implements ApiExceptionInterface
             return $errorResponse->errorMsg;
         }
 
-        if (!empty($errorResponse->errors)) {
-            return (string) reset($errorResponse->errors);
+        return self::firstErrorMessage($errorResponse->errors ?? []) ?? 'KIT API Error';
+    }
+
+    private static function firstErrorMessage(array $errors): ?string
+    {
+        foreach ($errors as $error) {
+            if (is_array($error)) {
+                $message = self::firstErrorMessage($error);
+            } elseif (is_string($error) || is_int($error) || is_float($error)) {
+                $message = trim((string) $error);
+            } else {
+                $message = null;
+            }
+
+            if ($message !== null && $message !== '') {
+                return $message;
+            }
         }
 
-        return 'KIT API Error';
+        return null;
     }
 }
